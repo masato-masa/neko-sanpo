@@ -1,0 +1,30 @@
+/* 共通のクロームは shared/ にある（出どころは shared-ui）。ここはこのゲームの色と外枠。 */
+@import './shared/tokens.css';
+@import './shared/chrome.css';
+
+:root {
+  --hint: #ff9d2e;
+  --star: #f3c55a;
+  --board-edge: #8a7660; /* 木の わく */
+  --tile: #fbf6ea;
+  --tile-alt: #f9f2e1;
+  --line-on: #e8793a; /* さんぽみち（線） */
+  --ink: #6b4a3a;
+}
+
+html,
+body {
+  min-height: 100%;
+  overscroll-behavior: none;
+}
+
+.app {
+  max-width: 592px;
+  margin: 0 auto;
+}
+.star {
+  color: #e4d9d2;
+}
+.star.on {
+  color: var(--star);
+}

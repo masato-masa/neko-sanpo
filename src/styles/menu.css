@@ -1,0 +1,57 @@
+/* ホームとステージ選択 */
+.home-screen {
+  text-align: center;
+}
+.home-title {
+  margin-bottom: 6px;
+  font-size: 1.9rem;
+  letter-spacing: 0.05em;
+}
+.home-hero {
+  margin: 0 auto 16px;
+  width: min(78vw, 300px);
+  display: grid;
+  place-items: center;
+}
+.home-hero svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 4px 10px rgb(75 68 112 / 0.22));
+}
+@media (max-height: 600px) {
+  .home-hero {
+    width: min(48vw, 170px);
+    margin-bottom: 8px;
+  }
+  .home-title {
+    margin-bottom: 10px;
+  }
+}
+
+/* ステージ選択: 1 ワールド 5 面を 1 行に */
+.level-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.level-card {
+  min-width: 0;
+  padding: 0;
+  gap: 2px;
+}
+.level-num {
+  font-size: 1.25rem;
+}
+.level-stars {
+  font-size: 0.7rem;
+  letter-spacing: 0;
+}
+.level-stars .star {
+  font-size: 0.7rem;
+}
+.world-head {
+  gap: 8px;
+}
+.world-name {
+  white-space: nowrap;
+}
