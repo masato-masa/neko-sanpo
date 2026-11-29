@@ -3,12 +3,14 @@ import { ALL_LEVELS } from '../levels.ts';
 // 他のゲームと被らない接頭辞（sanpo:）。クリア・★は面の番号（1-1〜8-5）に付く。
 // 途中のようす（KEY_SAVE）は「辺の状態の文字列（0 まだ / 1 線 / 2 ×）」。面を作り直したら v を上げて捨てる（★の記録は面番号に付くので残す）。
 const KEY = 'sanpo:v1';
-const KEY_SAVE = 'sanpo:save:v1';
+const KEY_SAVE = 'sanpo:save:v2';
 type Rec = { stars: 1 | 2 | 3 };
 /** 途中のようす。s = 辺の状態（nE 文字）、h = 使ったヒントの数 */
 export interface Saved {
   s: string;
   h: number;
+  /** 取り消しの 履歴（1 回ぶんごとに [辺, 前, 後, …]。古い → 新しい） */
+  u?: number[][];
 }
 
 /** 保存できない環境（プライベートモードなど）でも落ちないように、メモリへ逃がす。 */

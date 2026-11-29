@@ -165,7 +165,7 @@ for (const l of all) {
   }
 }
 
-// ---- 難度: ワールド内で 下がらない ----
+// ---- 難度: ワールド内でも ワールドを またいでも 下がらない（盤・段・手数）----
 worlds.forEach((w, wi) => {
   for (let k = 1; k < w.levels.length; k++) {
     const a = w.levels[k - 1]!;
@@ -174,7 +174,13 @@ worlds.forEach((w, wi) => {
     ok(a.tier <= b.tier, `${b.id}: 手筋の段が 下がった`);
     ok(a.steps <= b.steps, `${b.id}: ヒント数 ${b.steps} < ${a.steps}`);
   }
-  if (wi > 0) ok(worlds[wi - 1]!.levels[0]!.tier <= w.levels[0]!.tier, `W${wi + 1}: 段が 前のワールドより 下がった`);
+  if (wi > 0) {
+    const pv = worlds[wi - 1]!.levels.at(-1)!;
+    const f = w.levels[0]!;
+    ok(pv.tier <= f.tier, `W${wi + 1}: 段が 前のワールドより 下がった`);
+    ok(pv.steps <= f.steps, `${f.id}: 手数 ${f.steps} が 前のワールドの 最後 ${pv.steps} より 少ない`);
+    ok(pv.r * pv.c <= f.r * f.c, `${f.id}: 盤が 前のワールドの 最後より 小さい`);
+  }
 });
 
 // ---- 保存・素材 ----
@@ -190,7 +196,7 @@ worlds.forEach((w, wi) => {
 
 // ---- 再現 ----
 for (let wi = 0; wi < 8; wi++) {
-  const again = generateWorld(wi);
+  const again = generateWorld(wi, false, wi === 0 ? 0 : worlds[wi - 1]!.levels.at(-1)!.steps);
   ok(JSON.stringify(again) === JSON.stringify(worlds[wi]!.levels), `W${wi + 1}: 生成器を 回し直すと 面が ちがう`);
 }
 

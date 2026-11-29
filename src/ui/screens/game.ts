@@ -8,6 +8,8 @@ import { openHelpSheet, openSettingsSheet } from '../sheets.ts';
 import { sfx } from '../sfx.ts';
 import type { Deps } from '../types.ts';
 
+const iconCross = (): string =>
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18"/></svg>';
 const stars = (n: number): string => [0, 1, 2].map((i) => `<span class="star${i < n ? ' on' : ''}">★</span>`).join('');
 
 const PAD_WIDE = 16; // 盤のふち（px）。ふちの辺も 指で押せるように、ふちの外側も 判定に入れる
@@ -16,6 +18,9 @@ const SLOP = 14; // 盤の外がわ（px）。ここまでは ふちの辺を �
 const DRAG = 7; // タップとドラッグを分ける距離（px）
 const reduced = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NEXT: Record<number, number> = { [UNK]: LINE, [LINE]: CROSS, [CROSS]: UNK };
+// ×モード: 線は ひかず、×だけを ふやす・けす（線 → まだ）
+const NEXT_X: Record<number, number> = { [UNK]: CROSS, [LINE]: UNK, [CROSS]: UNK };
+const HISTORY_MAX = 80; // 保存する 取り消しの 手数
 
 interface Op {
   e: number;
@@ -44,6 +49,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   let hintShown = false;
   let history: Op[][] = [];
   let cleared = false;
+  let crossMode = false;
   let disposed = false;
   let bc = 48;
   let pad = PAD_WIDE;
@@ -82,6 +88,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       <footer class="footer tools">
         <button class="tool undo-btn" type="button" aria-label="ひとつもどす" disabled>${iconUndo()}</button>
         <button class="tool retry-btn" type="button" aria-label="やりなおし" disabled>${iconReset()}</button>
+        <button class="tool cross-btn" type="button" aria-label="×モード（線なしの印を つける）" aria-pressed="false">${iconCross()}</button>
         <button class="tool hint-btn" type="button" aria-label="ヒント">${iconHint()}</button>
       </footer>
       <div class="overlay game-message" hidden>
@@ -104,6 +111,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   const srEl = q('.sr-only');
   const undoBtn = q<HTMLButtonElement>('.undo-btn');
   const retryBtn = q<HTMLButtonElement>('.retry-btn');
+  const crossBtn = q<HTMLButtonElement>('.cross-btn');
   if (!next) q('.next-btn').setAttribute('hidden', '');
 
   // ---- 盤（SVG）。大きさは JS が決めて、座標は盤の左上が (0,0) ----
@@ -127,6 +135,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   let hoverEl: SVGLineElement | null = null;
   let hintG: SVGGElement | null = null;
   let winG: SVGGElement | null = null;
+  let trailG: SVGGElement | null = null;
 
   const build = (): void => {
     const W = C * bc + 2 * pad;
@@ -170,7 +179,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     boardEl.style.height = `${H}px`;
     boardEl.innerHTML =
       `<svg class="bsvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">` +
-      `<g class="cells">${cells}</g><g class="insides">${insideRects}</g><g class="edges">${edges}</g>` +
+      `<g class="cells">${cells}</g><g class="insides">${insideRects}</g><g class="edges">${edges}</g><g class="prints-trail"></g>` +
       `<g class="clues">${cl}</g><g class="pts">${pts}</g><line class="hover" x1="0" y1="0" x2="0" y2="0" stroke-width="${lw + 6}"/>` +
       `<g class="hintg"></g><g class="wing"></g></svg>`;
     edgeG = Array.from(boardEl.querySelectorAll<SVGGElement>('.edge'));
@@ -180,6 +189,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     hoverEl = boardEl.querySelector<SVGLineElement>('.hover');
     hintG = boardEl.querySelector<SVGGElement>('.hintg');
     winG = boardEl.querySelector<SVGGElement>('.wing');
+    trailG = boardEl.querySelector<SVGGElement>('.prints-trail');
   };
 
   const layout = (): void => {
@@ -244,7 +254,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   const persist = (): void => {
     if (cleared) return;
     if (!st.some((v) => v !== UNK) && hints === 0) deps.store.dropSave(level.id);
-    else deps.store.setProgress(level.id, { s: stateStr(), h: hints });
+    else deps.store.setProgress(level.id, { s: stateStr(), h: hints, u: history.slice(-HISTORY_MAX).map((grp) => grp.flatMap((o) => [o.e, o.from, o.to])) });
   };
   const restore = (): void => {
     const saved = deps.store.progress(level.id);
@@ -254,6 +264,36 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     if (isSolved(g, clues, t)) return deps.store.dropSave(level.id);
     st = t;
     hints = saved.h;
+    // 取り消しの 履歴も 戻す（今の状態と つじつまが 合わなければ 捨てる）
+    if (Array.isArray(saved.u)) {
+      const hs: Op[][] = [];
+      let consistent = true;
+      for (const grp of saved.u) {
+        if (!Array.isArray(grp) || grp.length % 3 !== 0) {
+          consistent = false;
+          break;
+        }
+        const ops: Op[] = [];
+        for (let i = 0; i < grp.length; i += 3) {
+          const [e, from, to] = [grp[i]!, grp[i + 1]!, grp[i + 2]!];
+          if (!Number.isInteger(e) || e < 0 || e >= g.nE || ![0, 1, 2].includes(from) || ![0, 1, 2].includes(to)) consistent = false;
+          ops.push({ e, from, to });
+        }
+        hs.push(ops);
+      }
+      if (consistent) {
+        // 履歴を 終わりから たどって、各手の「後」が そのときの 状態と 合うか
+        const cur = new Uint8Array(t);
+        for (let i = hs.length - 1; i >= 0 && consistent; i--) {
+          const ops = hs[i]!;
+          for (let j = ops.length - 1; j >= 0; j--) {
+            if (cur[ops[j]!.e] !== ops[j]!.to) consistent = false;
+            cur[ops[j]!.e] = ops[j]!.from;
+          }
+        }
+      }
+      if (consistent) history = hs;
+    }
   };
 
   // ---- ヒント ----
@@ -372,58 +412,83 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     hoverEl.style.opacity = '1';
   };
 
-  // ---- 入力: タップ = その辺を（まだ → 線 → × → まだ）。ドラッグ = 最初の辺と同じ状態の辺を、通った道すじぜんぶ 同じ印に ----
+  // ---- 入力 ----
+  // タップ = 指を 離した 位置の いちばん 近い辺を（まだ → 線 → × → まだ）。離す前に 指を ずらせば 狙いを 直せる（辺が ふちどりで 見える）。
+  // なぞる = 点から 点へ 指に ついてくる。最初に 通った辺と 同じ状態の辺だけ、同じ印に かえる。
+  //   辺ではなく「いちばん近い点」を たどるので、指が 線から 少し ずれても 横道の辺は 引かない。
   let gid = -1;
   let gx = 0;
   let gy = 0;
-  let lx = 0;
-  let ly = 0;
-  let gFrom = 0;
+  let gFrom = -1;
   let gTo = 0;
   let gOps: Op[] = [];
+  let gCross = false;
   let dragged = false;
-  let lastEdge = -1;
+  let head = -1; // なぞりの 先頭の 点
+  let tapEdge = -1;
   let nDrawn = 0;
-  const sampleTo = (x: number, y: number): void => {
-    // 前の位置から 今の位置まで 細かく 刻んで 通った辺を ぜんぶ 拾う（イベントは 飛び飛びに 来る）
-    const dx = x - lx;
-    const dy = y - ly;
-    const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (bc / 5)));
-    for (let i = 1; i <= n; i++) {
-      const sx = lx + (dx * i) / n;
-      const sy = ly + (dy * i) / n;
-      const e = nearestEdge(sx, sy);
-      if (e === lastEdge) continue;
-      lastEdge = e;
-      if (st[e] === gFrom) {
-        apply(gOps, e, gTo);
-        feedback(gTo, nDrawn++);
-      }
+  const nextOf = (s0: number): number => (gCross ? NEXT_X : NEXT)[s0]!;
+  const nearestPoint = (px: number, py: number): number => {
+    const c = Math.max(0, Math.min(C, Math.round((px - pad) / bc)));
+    const r = Math.max(0, Math.min(R, Math.round((py - pad) / bc)));
+    return r * (C + 1) + c;
+  };
+  const edgeBetween = (a: number, b: number): number => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const r = Math.floor(lo / (C + 1));
+    const c = lo % (C + 1);
+    return hi - lo === 1 ? r * C + c : g.nH + r * (C + 1) + c;
+  };
+  const dist2 = (p: number, x: number, y: number): number => {
+    const [px, py] = ptXY(p);
+    return (px - x) ** 2 + (py - y) ** 2;
+  };
+  const drawStep = (a: number, b: number): void => {
+    const e = edgeBetween(a, b);
+    if (gFrom < 0) {
+      gFrom = st[e]!;
+      gTo = nextOf(gFrom);
     }
-    lx = x;
-    ly = y;
-    showHover(lastEdge);
+    if (st[e] === gFrom) {
+      apply(gOps, e, gTo);
+      feedback(gTo, nDrawn++);
+    }
+  };
+  const followTo = (x: number, y: number): void => {
+    // 先頭の 点から 指に いちばん近い点まで、1 マスずつ たどる（斜めに 飛んだときは 指の 動きの 大きい軸から）
+    let v = nearestPoint(x, y);
+    // ちょうど 境目で ちらつかない ように、今の点より 少し 近づいたときだけ 動く
+    if (v !== head && dist2(head, x, y) - dist2(v, x, y) < bc * bc * 0.12) v = head;
+    for (let guard = 0; guard < 64 && head !== v; guard++) {
+      const hr = Math.floor(head / (C + 1));
+      const hc = head % (C + 1);
+      const vr = Math.floor(v / (C + 1));
+      const vc = v % (C + 1);
+      const [hx, hy] = ptXY(head);
+      const horizontal = vc !== hc && (vr === hr || Math.abs(x - hx) >= Math.abs(y - hy));
+      const nx = horizontal ? head + Math.sign(vc - hc) : head + Math.sign(vr - hr) * (C + 1);
+      drawStep(head, nx);
+      head = nx;
+    }
   };
   const onDown = (ev: PointerEvent): void => {
-    if (cleared || gid >= 0 || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+    if (cleared || gid >= 0 || (ev.pointerType === 'mouse' && ev.button > 2)) return;
     if ((ev.target as HTMLElement).closest('.overlay')) return;
     const [x, y] = toBoard(ev);
     if (!inside(x, y)) return;
     ev.preventDefault();
     gid = ev.pointerId;
-    gx = lx = x;
-    gy = ly = y;
+    gx = x;
+    gy = y;
     dragged = false;
     gOps = [];
+    gFrom = -1;
     nDrawn = 0;
+    gCross = crossMode || (ev.pointerType === 'mouse' && ev.button === 2);
     clearHint();
-    const e = nearestEdge(x, y);
-    lastEdge = e;
-    gFrom = st[e]!;
-    gTo = NEXT[gFrom]!;
-    apply(gOps, e, gTo);
-    feedback(gTo, nDrawn++);
-    showHover(e);
+    tapEdge = nearestEdge(x, y);
+    showHover(tapEdge);
     try {
       boardWrap.setPointerCapture(ev.pointerId);
     } catch {
@@ -437,16 +502,36 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       return;
     }
     if (!dragged) {
-      if (Math.hypot(x - gx, y - gy) < DRAG) return;
+      if (Math.hypot(x - gx, y - gy) < DRAG) {
+        // まだ タップ: 指を ずらして 狙いを 直せる
+        tapEdge = nearestEdge(x, y);
+        showHover(tapEdge);
+        return;
+      }
       dragged = true;
+      head = nearestPoint(gx, gy);
+      showHover(-1);
     }
-    sampleTo(x, y);
+    followTo(x, y);
     paint();
   };
   const endGesture = (ev: PointerEvent): void => {
     if (ev.pointerId !== gid) return;
     gid = -1;
     showHover(-1);
+    if (ev.type === 'pointercancel') {
+      // 途中で 取り上げられた（ピンチ・システムの ジェスチャ）: やりかけを 元に戻す
+      for (let i = gOps.length - 1; i >= 0; i--) st[gOps[i]!.e] = gOps[i]!.from;
+      gOps = [];
+      paint();
+      return;
+    }
+    if (!dragged && tapEdge >= 0) {
+      gFrom = st[tapEdge]!;
+      gTo = nextOf(gFrom);
+      apply(gOps, tapEdge, gTo);
+      feedback(gTo, 0);
+    }
     if (gOps.length) {
       history.push(gOps);
       gOps = [];
@@ -463,6 +548,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     if (ev.pointerType === 'mouse' && gid < 0) showHover(-1);
   });
   boardWrap.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  // iOS Safari: ピンチで ページが ふくらまない ように
+  const noGesture = (ev: Event): void => ev.preventDefault();
+  root.addEventListener('gesturestart', noGesture);
 
   // ---- 元に戻す・やりなおし ----
   const doUndo = (): void => {
@@ -503,8 +591,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     const xy = pts.map((p) => ptXY(p));
     const n = xy.length;
     const size = bc * 0.78;
-    winG.innerHTML = `<g class="prints-trail"></g><g class="cat" transform="translate(${xy[0]![0]} ${xy[0]![1]}) scale(${size})">${catHead()}</g>`;
-    const trail = winG.querySelector<SVGGElement>('.prints-trail')!;
+    if (trailG) trailG.innerHTML = '';
+    winG.innerHTML = `<g class="cat" transform="translate(${xy[0]![0]} ${xy[0]![1]}) scale(${size})">${catHead()}</g>`;
+    const trail = trailG!; // 足あとは 数字の 下（数字が 読める）
     const cat = winG.querySelector<SVGGElement>('.cat')!;
     const pawAt = (i: number): void => {
       const [x1, y1] = xy[i]!;
@@ -528,7 +617,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
         q('.message-stars').innerHTML = stars(s);
         q('.message-sub').textContent = hints === 0 ? 'ヒントなしで 1 周！' : `ヒント ${hints} 回`;
         q('.game-message').hidden = false;
-      }, animate ? 350 : 0);
+      }, animate ? (reduced() ? 800 : 700) : 0); // 完成した輪を 見せてから ダイアログ
     };
     if (!animate) {
       for (let i = 0; i < n; i++) pawAt(i);
@@ -597,6 +686,13 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     else if (t.closest('.undo-btn')) doUndo();
     else if (t.closest('.retry-btn')) doReset();
     else if (t.closest('.hint-btn')) doHint();
+    else if (t.closest('.cross-btn')) {
+      crossMode = !crossMode;
+      crossBtn.setAttribute('aria-pressed', String(crossMode));
+      crossBtn.classList.toggle('on', crossMode);
+      baseMsg = crossMode ? '×モード: タップ・なぞりで「ここは 線なし」の 印を つける' : level.id.endsWith('-1') ? conf.teach : '';
+      setMsg(baseMsg);
+    }
     else if (t.closest('.next-btn') && next) deps.go({ screen: 'play', levelId: next });
     else if (t.closest('.again-btn')) {
       deps.store.dropSave(level.id);
@@ -635,6 +731,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     ro.disconnect();
     timers.forEach((t) => window.clearTimeout(t));
     root.removeEventListener('click', onClick);
+    root.removeEventListener('gesturestart', noGesture);
     document.removeEventListener('keydown', onKey);
   };
 }

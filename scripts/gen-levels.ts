@@ -178,25 +178,24 @@ export function verifyUnique(def: LevelDef): boolean {
   return countB(def.r, def.c, clues) === 1;
 }
 
-export function generateWorld(wi: number, log = false): LevelDef[] {
+/** prev0: 前のワールドの 最後の面の 手数。手数は ワールドを またいでも 下がらない（全 40 面で 単調）。
+ *  「前より ちょうど 少し 上」を 狙う（窓 [prev, prev+gap]）。見つからなければ 窓を 広げる梯子（最終段は 上限なし）。 */
+export function generateWorld(wi: number, log = false, prev0 = 0): LevelDef[] {
   const conf = WORLD_CONF[wi]!;
   const out: LevelDef[] = [];
-  let prev = 0;
+  let prev = prev0;
   for (let k = 0; k < conf.sizes.length; k++) {
     let picked: Cand | null = null;
-    // 手数は 前の面から 減らさない。なかなか 見つからなければ 前の面との 差を 許す幅を 広げて 探し直す（梯子）
-    for (const slack of [0, 0.15, 0.3]) {
-      const need = Math.floor(prev * (1 - slack));
-      for (let attempt = 0; attempt < 400 && !picked; attempt++) {
-        const cand = candidate(wi, k, attempt, need);
-        if (!cand) continue;
-        if (slack > 0 && cand.def.steps < prev) continue;
+    for (const gap of prev0 === 0 && k === 0 ? [1000] : [3, 6, 12, 1000]) {
+      for (let attempt = 0; attempt < 300 && !picked; attempt++) {
+        const cand = candidate(wi, k, attempt, prev);
+        if (!cand || cand.def.steps > prev + gap) continue;
         if (!verifyUnique(cand.def)) continue;
         picked = cand;
       }
       if (picked) break;
     }
-    if (!picked) throw new Error(`面が 作れない: W${wi + 1}-${k + 1}`);
+    if (!picked) throw new Error(`面が 作れない: W${wi + 1}-${k + 1}（前の手数 ${prev}）`);
     prev = picked.def.steps;
     out.push(picked.def);
     if (log) console.log(`  ${picked.def.id} ${conf.sizes[k]!.join('x')} tier ${picked.def.tier} steps ${picked.def.steps} clues ${picked.def.clues.replace(/\./g, '').length}`);
@@ -218,7 +217,9 @@ if (process.argv[1]?.endsWith('gen-levels.ts')) {
     const wi = Number(arg) - 1;
     const t0 = Date.now();
     console.log(`W${wi + 1} ${WORLD_CONF[wi]!.name}`);
-    const lv = generateWorld(wi, true);
+    const prevFile = `scripts/part-${wi}.tmp.json`;
+    const prev0 = wi === 0 ? 0 : (JSON.parse(readFileSync(prevFile, 'utf8')) as LevelDef[]).at(-1)!.steps;
+    const lv = generateWorld(wi, true, prev0);
     writeFileSync(`scripts/part-${wi + 1}.tmp.json`, JSON.stringify(lv));
     console.log(`  ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   }

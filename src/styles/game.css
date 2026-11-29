@@ -6,7 +6,7 @@
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
-  touch-action: manipulation;
+  touch-action: none; /* ピンチ・スクロールで 盤が 動かない（ボタンの クリックは 効く） */
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -252,6 +252,10 @@
   min-height: 44px;
   padding: 0;
 }
+.game-screen .tool.on {
+  background: var(--accent);
+  color: #fff;
+}
 .game-screen .tool svg {
   width: 56%;
   height: 56%;
@@ -289,6 +293,7 @@
   .hint-edge,
   .hint-bad,
   .trail-paw,
+  .message-stars,
   .edge .ln {
     animation: none !important;
     transition: none !important;
