@@ -1,0 +1,40 @@
+{
+  "name": "ねこのさんぽみち",
+  "short_name": "さんぽみち",
+  "start_url": "/neko-sanpo/",
+  "scope": "/neko-sanpo/",
+  "display": "standalone",
+  "background_color": "#f6f5ef",
+  "theme_color": "#f6f5ef",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/neko-sanpo/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/neko-sanpo/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/neko-sanpo/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/neko-sanpo/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/neko-sanpo/",
+  "description": "点と点をつないで、ぐるっと 1 本の輪をつくる。マスの数はまわりの線の本数。ワールドごとに新しい手筋がふえる、猫のさんぽみちパズル。全 40 面。",
+  "lang": "ja",
+  "categories": [
+    "games",
+    "puzzle"
+  ]
+}
