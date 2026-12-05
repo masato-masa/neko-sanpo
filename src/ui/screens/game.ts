@@ -1,5 +1,5 @@
 import { findStep } from '../../deduce.ts';
-import { compiled, getLevel, nextLevelId, worldIndexOf } from '../../levels.ts';
+import { compiled, getLevel, nextLevelId, worldIndexOf, ALL_LEVELS } from '../../levels.ts';
 import { CROSS, LINE, UNK, countState, isSolved, loopPoints, parseLoop, starsOf } from '../../logic.ts';
 import { WORLD_CONF } from '../../worlds.ts';
 import { INK, catHead, pawPath } from '../art.ts';
@@ -8,6 +8,9 @@ import { openHelpSheet, openSettingsSheet } from '../sheets.ts';
 import { sfx } from '../sfx.ts';
 import type { Deps } from '../types.ts';
 
+
+/** 画面の見出し用: 全ステージを通した番号（1 始まり） */
+const stageNo = (id: string): number => ALL_LEVELS.findIndex((l) => l.id === id) + 1;
 const iconCross = (): string =>
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18"/></svg>';
 const stars = (n: number): string => [0, 1, 2].map((i) => `<span class="star${i < n ? ' on' : ''}">★</span>`).join('');
@@ -71,7 +74,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       <header class="header">
         <div class="header-row">
           <div class="header-left"><button class="icon-btn back-btn" type="button" aria-label="戻る">${iconBack()}</button></div>
-          <h1 class="title">ステージ ${level.id}</h1>
+          <h1 class="title">ステージ ${stageNo(level.id)}</h1>
           <div class="header-actions">
             <button class="icon-btn help-btn" type="button" aria-label="遊びかた">${iconHelp()}</button>
             <button class="icon-btn settings-btn" type="button" aria-label="設定">${iconGear()}</button>
