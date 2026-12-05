@@ -16,7 +16,6 @@ export function renderHome(root: HTMLElement, deps: Deps): () => void {
         <div class="home">
           <div class="home-hero" aria-hidden="true">${heroSvg(!reduce)}</div>
           <h1 class="home-title">ねこのさんぽみち</h1>
-          <p class="home-sub">点をつないでぐるっと 1 周</p>
           <div class="home-buttons">
             <button class="home-btn primary resume-btn" type="button">${total > 0 ? '続きから' : '始める'}</button>
             <button class="home-btn select-btn" type="button">ステージを選ぶ</button>
