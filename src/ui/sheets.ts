@@ -24,16 +24,8 @@ function openSheet(body: string, wire?: (root: HTMLElement, close: () => void) =
 
 export function openHelpSheet(): void {
   openSheet(
-    `<h2 class="sheet-title">遊びかた</h2>
-     <ul class="help-list">
-       <li>点と点の あいだを タップして <b>線</b> を ひく。もう 1 回で <b>×</b>（ここは 線なし）、もう 1 回で もとに もどる。なぞると まとめて ひける（1 回の なぞり ＝ ひとつもどす 1 回ぶん）。</li>
-       <li>下の <b>×</b> ボタンを 押すと ×モード。タップ・なぞりで ×だけを 入れたり けしたり できる（パソコンは 右クリックでも）。</li>
-       <li>ぜんぶの 線で、<b>ぐるっと 1 つの 輪</b> を つくる。わかれたり 行き止まりに なったり しないよ。</li>
-       <li>マスの <b>数</b> は、そのマスを かこむ 線の 本数。数の ない マスは いくつでも いい。</li>
-       <li>数が ちょうどに なると 足あとが こい色に。多すぎ・足りない所は 点線の わで 知らせるよ。</li>
-       <li>ワールドごとに 新しい 手筋（コツ）を 1 面目で おしえるよ。</li>
-       <li>こまったら ヒント。つぎに 決められる 辺と、その理由を 見せるよ（使うと ★が へる）。</li>
-     </ul>
+    `<h2 class="sheet-title">遊び方</h2>
+     <ul class="help-list" style="list-style:none;padding-left:0"><li>点をつないで、すべてを通る1つの輪を作ります。マスの数字はそのマスを囲む線の本数です。</li></ul>
      <button class="sheet-btn sheet-close" type="button">とじる</button>`,
   );
 }
