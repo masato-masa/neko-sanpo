@@ -70,7 +70,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     <div class="app game-screen">
       <header class="header">
         <div class="header-row">
-          <div class="header-left"><button class="icon-btn back-btn" type="button" aria-label="もどる">${iconBack()}</button></div>
+          <div class="header-left"><button class="icon-btn back-btn" type="button" aria-label="戻る">${iconBack()}</button></div>
           <h1 class="title">ステージ ${level.id}</h1>
           <div class="header-actions">
             <button class="icon-btn help-btn" type="button" aria-label="遊びかた">${iconHelp()}</button>
@@ -78,27 +78,27 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
           </div>
         </div>
         <div class="status-bar">
-          <span class="stat"><span class="stat-label">あしあと</span><span class="stat-num prints">0</span><span class="stat-label">/ ${nClue}</span></span>
+          <span class="stat"><span class="stat-label">足あと</span><span class="stat-num prints">0</span><span class="stat-label">/ ${nClue}</span></span>
           <span class="stat"><span class="stat-label">ヒント</span><span class="stat-num hints">0</span></span>
         </div>
       </header>
-      <div class="board-wrap"><div class="board" role="img" aria-label="${R} 行 ${C} 列の盤。点をつないで 1 本の輪をつくる"></div></div>
+      <div class="board-wrap"><div class="board" role="img" aria-label="${R} 行 ${C} 列の盤。点をつないで 1 本の輪を作る"></div></div>
       <p class="msg" aria-live="polite"></p>
       <p class="sr-only" aria-live="polite"></p>
       <footer class="footer tools">
-        <button class="tool undo-btn" type="button" aria-label="ひとつもどす" disabled>${iconUndo()}</button>
-        <button class="tool retry-btn" type="button" aria-label="やりなおし" disabled>${iconReset()}</button>
-        <button class="tool cross-btn" type="button" aria-label="×モード（線なしの印を つける）" aria-pressed="false">${iconCross()}</button>
+        <button class="tool undo-btn" type="button" aria-label="一つ戻す" disabled>${iconUndo()}</button>
+        <button class="tool retry-btn" type="button" aria-label="やり直し" disabled>${iconReset()}</button>
+        <button class="tool cross-btn" type="button" aria-label="×モード（線なしの印をつける）" aria-pressed="false">${iconCross()}</button>
         <button class="tool hint-btn" type="button" aria-label="ヒント">${iconHint()}</button>
       </footer>
       <div class="overlay game-message" hidden>
         <div class="sheet message-card">
-          <p class="message-title">さんぽ かんせい！</p>
+          <p class="message-title">さんぽかんせい！</p>
           <p class="message-stars"></p>
           <p class="message-sub"></p>
           <div class="message-buttons">
-            <button class="sheet-btn next-btn" type="button">つぎへ</button>
-            <button class="sheet-btn quiet again-btn" type="button">もういちど</button>
+            <button class="sheet-btn next-btn" type="button">次へ</button>
+            <button class="sheet-btn quiet again-btn" type="button">もう一度</button>
             <button class="sheet-btn quiet select-btn" type="button">ステージへ</button>
           </div>
         </div>
@@ -319,11 +319,11 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
         const [x1, y1, x2, y2] = edgeXY(e);
         html += `<line class="hint-bad" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       }
-      text = `まちがい: ${wrong.length} か所。${st[wrong[0]!] === LINE ? '線が いらない所' : '×が ちがう所（ほんとうは 線）'}に 印が 出ているよ`;
+      text = `間違い: ${wrong.length} か所。${st[wrong[0]!] === LINE ? '線がいらない所' : '×が違う所（本当は線）'}に印が出ているよ`;
     } else {
       const step = findStep(g, clues, st, 6);
       if (!step) {
-        setMsg('いまの 手筋では 進めない。ひとつ もどしてみよう', true);
+        setMsg('いまの手筋では進めない。一つ戻してみよう', true);
         return;
       }
       for (const [e, v] of step.set) {
@@ -690,7 +690,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       crossMode = !crossMode;
       crossBtn.setAttribute('aria-pressed', String(crossMode));
       crossBtn.classList.toggle('on', crossMode);
-      baseMsg = crossMode ? '×モード: タップ・なぞりで「ここは 線なし」の 印を つける' : level.id.endsWith('-1') ? conf.teach : '';
+      baseMsg = crossMode ? '×モード: タップ・なぞりで「ここは線なし」の印をつける' : level.id.endsWith('-1') ? conf.teach : '';
       setMsg(baseMsg);
     }
     else if (t.closest('.next-btn') && next) deps.go({ screen: 'play', levelId: next });

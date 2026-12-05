@@ -22,20 +22,20 @@ export const RULE_TIER: Record<RuleId, number> = {
   zero: 1, full: 1, exact: 1, pEnd: 1, pFull: 1, pOne: 1, corner1: 2, corner3: 2, adj3: 3, diag3: 4, loop: 5, look: 6,
 };
 export const RULE_NAME: Record<RuleId, string> = {
-  zero: '0 は 線なし',
-  full: '数が そろった',
-  exact: 'のこりが ぴったり',
-  pEnd: '行き止まりは だめ',
+  zero: '0 は線なし',
+  full: '数が揃った',
+  exact: '残りがぴったり',
+  pEnd: '行き止まりはだめ',
   pFull: '点は 2 本まで',
-  pOne: '出口が ない点',
+  pOne: '出口がない点',
   corner1: '角の 1',
   corner3: '角の 3',
-  adj3: 'となりあう 3',
-  diag3: 'ななめの 3',
-  loop: '小さな輪は つくらない',
-  look: 'もしも の さきよみ',
+  adj3: '隣り合う 3',
+  diag3: '斜めの 3',
+  loop: '小さな輪はつくらない',
+  look: 'もしものさきよみ',
 };
-export const TIER_NAME = ['', '数と点', '角', 'となりあう 3', 'ななめの 3', '小さな輪', 'さきよみ'];
+export const TIER_NAME = ['', '数と点', '角', '隣り合う 3', '斜めの 3', '小さな輪', 'さきよみ'];
 
 const mk = (id: RuleId, why: string, set: [number, 1 | 2][], cells: number[] = [], pts: number[] = []): Step => ({
   id,
@@ -50,17 +50,17 @@ const mk = (id: RuleId, why: string, set: [number, 1 | 2][], cells: number[] = [
 /** 矛盾（正しい状態では起きない）の理由。無ければ null */
 export function contradiction(g: Grid, clues: Clues, st: Uint8Array, cn: Counts = countState(g, st)): string | null {
   for (let p = 0; p < g.nP; p++) {
-    if (cn.pl[p]! > 2) return '点に 線が 3 本 あつまる';
-    if (cn.pl[p] === 1 && cn.pu[p] === 0) return '線が 行き止まりに なる';
+    if (cn.pl[p]! > 2) return '点に線が 3 本集まる';
+    if (cn.pl[p] === 1 && cn.pu[p] === 0) return '線が行き止まりになる';
   }
   for (let c = 0; c < clues.length; c++) {
     const n = clues[c]!;
     if (n < 0) continue;
-    if (cn.cl[c]! > n) return `${n} の まわりに 線が 多すぎる`;
-    if (cn.cl[c]! + cn.cu[c]! < n) return `${n} の まわりに 線が とどかない`;
+    if (cn.cl[c]! > n) return `${n} の周りに線が多すぎる`;
+    if (cn.cl[c]! + cn.cu[c]! < n) return `${n} の周りに線が届かない`;
   }
   const lp = loopState(g, clues, st, cn);
-  if (lp === 'bad') return '小さな輪が できて しまう';
+  if (lp === 'bad') return '小さな輪ができてしまう';
   return null;
 }
 
@@ -112,13 +112,13 @@ function ruleCount(g: Grid, clues: Clues, st: Uint8Array, cn: Counts, which: 'ze
     if (n < 0 || cn.cu[c] === 0) continue;
     const unk = g.cellEdges[c]!.filter((e) => st[e] === UNK);
     if (which === 'zero') {
-      if (n === 0) return mk('zero', '0 の まわりには 線が ひけない。ぜんぶ ×', unk.map((e) => [e, CROSS] as [number, 2]), [c]);
+      if (n === 0) return mk('zero', '0 の周りには線がひけない。全部 ×', unk.map((e) => [e, CROSS] as [number, 2]), [c]);
       continue;
     }
     if (n === 0) continue;
-    if (cn.cl[c] === n) return mk('full', `${n} の まわりに 線が もう ${n} 本。のこりは ×`, unk.map((e) => [e, CROSS] as [number, 2]), [c]);
+    if (cn.cl[c] === n) return mk('full', `${n} の周りに線がもう ${n} 本。残りは ×`, unk.map((e) => [e, CROSS] as [number, 2]), [c]);
     if (cn.cl[c]! + cn.cu[c]! === n)
-      return mk('exact', `${n} の まわりは あと ${unk.length} 本 ぴったり。ぜんぶ 線`, unk.map((e) => [e, LINE] as [number, 1]), [c]);
+      return mk('exact', `${n} の周りはあと ${unk.length} 本ぴったり。全部線`, unk.map((e) => [e, LINE] as [number, 1]), [c]);
   }
   return null;
 }
@@ -128,9 +128,9 @@ function rulePoint(g: Grid, st: Uint8Array, cn: Counts): Out {
     const u = cn.pu[p]!;
     if (u === 0) continue;
     const unk = g.ptEdges[p]!.filter((e) => st[e] === UNK);
-    if (cn.pl[p] === 2) return mk('pFull', '点には 線が 2 本まで。つながったので のこりは ×', unk.map((e) => [e, CROSS] as [number, 2]), [], [p]);
-    if (cn.pl[p] === 1 && u === 1) return mk('pEnd', '線は 行き止まりに できない。出口は この 1 本だけ → 線', [[unk[0]!, LINE]], [], [p]);
-    if (cn.pl[p] === 0 && u === 1) return mk('pOne', '出口が 1 本しか ない点は とおれない → ×', [[unk[0]!, CROSS]], [], [p]);
+    if (cn.pl[p] === 2) return mk('pFull', '点には線が 2 本まで。つながったので残りは ×', unk.map((e) => [e, CROSS] as [number, 2]), [], [p]);
+    if (cn.pl[p] === 1 && u === 1) return mk('pEnd', '線は行き止まりにできない。出口はこの 1 本だけ → 線', [[unk[0]!, LINE]], [], [p]);
+    if (cn.pl[p] === 0 && u === 1) return mk('pOne', '出口が 1 本しかない点はとおれない → ×', [[unk[0]!, CROSS]], [], [p]);
   }
   return null;
 }
@@ -148,8 +148,8 @@ function ruleCorner(g: Grid, clues: Clues, st: Uint8Array): Out {
     const n = clues[cell]!;
     const unk = es.filter((e) => st[e] === UNK);
     if (unk.length === 0) continue;
-    if (n === 1) return mk('corner1', '角の 1: 角の点には 線が 1 本しか 来られない（行き止まり）ので、角の 2 本は ×', unk.map((e) => [e, CROSS] as [number, 2]), [cell]);
-    if (n === 3) return mk('corner3', '角の 3: 角の 2 本が 線でないと 3 本に ならない → 角の 2 本は 線', unk.map((e) => [e, LINE] as [number, 1]), [cell]);
+    if (n === 1) return mk('corner1', '角の 1: 角の点には線が 1 本しか来られない（行き止まり）ので、角の 2 本は ×', unk.map((e) => [e, CROSS] as [number, 2]), [cell]);
+    if (n === 3) return mk('corner3', '角の 3: 角の 2 本が線でないと 3 本にならない → 角の 2 本は線', unk.map((e) => [e, LINE] as [number, 1]), [cell]);
   }
   return null;
 }
@@ -187,7 +187,7 @@ function ruleAdj3(g: Grid, clues: Clues, st: Uint8Array): Out {
       for (const e of lines) set(out, e, LINE);
       if (r > 0) set(out, eV(g, r - 1, c + 1), CROSS);
       if (r + 1 < R) set(out, eV(g, r + 1, c + 1), CROSS);
-      if (out.length) return mk('adj3', 'となりあう 3: まんなかと 両はしの 3 本が 線。まんなかの 先（上と下）は ×', out, [r * C + c, r * C + c + 1]);
+      if (out.length) return mk('adj3', '隣り合う 3: 真ん中と両はしの 3 本が線。真ん中の先（上と下）は ×', out, [r * C + c, r * C + c + 1]);
     }
   // たてならび (r,c) (r+1,c)
   for (let r = 0; r + 1 < R; r++)
@@ -200,7 +200,7 @@ function ruleAdj3(g: Grid, clues: Clues, st: Uint8Array): Out {
       for (const e of lines) set(out, e, LINE);
       if (c > 0) set(out, eH(g, r + 1, c - 1), CROSS);
       if (c + 1 < C) set(out, eH(g, r + 1, c + 1), CROSS);
-      if (out.length) return mk('adj3', 'となりあう 3: まんなかと 上下の はしの 3 本が 線。まんなかの 先（左と右）は ×', out, [r * C + c, (r + 1) * C + c]);
+      if (out.length) return mk('adj3', '隣り合う 3: 真ん中と上下のはしの 3 本が線。真ん中の先（左と右）は ×', out, [r * C + c, (r + 1) * C + c]);
     }
   return null;
 }
@@ -216,13 +216,13 @@ function ruleDiag3(g: Grid, clues: Clues, st: Uint8Array): Out {
       if (clues[r * C + c] === 3 && clues[(r + 1) * C + c + 1] === 3) {
         const out: [number, 1 | 2][] = [];
         add(out, [eH(g, r, c), eV(g, r, c), eH(g, r + 2, c + 1), eV(g, r + 1, c + 2)]);
-        if (out.length) return mk('diag3', 'ななめの 3: まんなかの 点に 近い 2 辺は どちらか 1 本。外がわの 4 本が 線', out, [r * C + c, (r + 1) * C + c + 1]);
+        if (out.length) return mk('diag3', '斜めの 3: 真ん中の点に近い 2 辺はどちらか 1 本。外がわの 4 本が線', out, [r * C + c, (r + 1) * C + c + 1]);
       }
       // 右上と左下
       if (clues[r * C + c + 1] === 3 && clues[(r + 1) * C + c] === 3) {
         const out: [number, 1 | 2][] = [];
         add(out, [eH(g, r, c + 1), eV(g, r, c + 2), eH(g, r + 2, c), eV(g, r + 1, c)]);
-        if (out.length) return mk('diag3', 'ななめの 3: まんなかの 点に 近い 2 辺は どちらか 1 本。外がわの 4 本が 線', out, [r * C + c + 1, (r + 1) * C + c]);
+        if (out.length) return mk('diag3', '斜めの 3: 真ん中の点に近い 2 辺はどちらか 1 本。外がわの 4 本が線', out, [r * C + c + 1, (r + 1) * C + c]);
       }
     }
   return null;
@@ -245,7 +245,7 @@ function ruleLoop(g: Grid, clues: Clues, st: Uint8Array, cn: Counts): Out {
     const b = g.eb[e]!;
     if (cn.pl[a] !== 1 || cn.pl[b] !== 1 || find(a) !== find(b)) continue;
     if (closesValidly(g, clues, st, e)) continue;
-    return mk('loop', '輪を とじる 辺だが、これで とじると ほかの 線や 数が あわない（小さな輪）→ ×', [[e, CROSS]], [], [a, b]);
+    return mk('loop', '輪を閉じる辺だが、これで閉じると他の線や数が合わない（小さな輪）→ ×', [[e, CROSS]], [], [a, b]);
   }
   return null;
 }
@@ -280,7 +280,7 @@ function ruleLook(g: Grid, clues: Clues, st: Uint8Array): Out {
         const p = [g.ea[e]!, g.eb[e]!];
         return mk(
           'look',
-          `もしも ここを ${v === LINE ? '線' : '×'} にすると… ${why}。だから ${opp === LINE ? '線' : '×'}`,
+          `もしもここを ${v === LINE ? '線' : '×'} にすると… ${why}。だから ${opp === LINE ? '線' : '×'}`,
           [[e, opp]],
           cells,
           p,
